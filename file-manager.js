@@ -9,6 +9,7 @@ class FileManager {
     this.selectedPane = 0;
     this.files = [[], []];
     this.selectedIndex = [0, 0];
+    this.copySource = null; // { paneIndex, fileIndex, isDirectory, name, path }
     
     this.initScreen();
     this.createLayout();
@@ -48,6 +49,22 @@ class FileManager {
     
     this.screen.key(['r'], () => {
       this.refresh();
+    });
+    
+    this.screen.key(['c'], () => {
+      this.copy();
+    });
+    
+    this.screen.key(['m'], () => {
+      this.move();
+    });
+    
+    this.screen.key(['d'], () => {
+      this.delete();
+    });
+    
+    this.screen.key(['p'], () => {
+      this.paste();
     });
     
     this.screen.render();
@@ -236,6 +253,137 @@ class FileManager {
       this.loadDirectory(this.selectedPane);
       this.render();
     }
+  }
+  
+  copy() {
+    const paneIndex = this.selectedPane;
+    const fileIndex = this.selectedIndex[paneIndex];
+    const items = this.files[paneIndex];
+    
+    if (items.length === 0 || fileIndex >= items.length) return;
+    
+    const selected = items[fileIndex];
+    this.copySource = {
+      paneIndex,
+      fileIndex,
+      isDirectory: selected.isDirectory,
+      name: selected.name,
+      path: path.join(this.currentPath[paneIndex], selected.name)
+    };
+    // Show notification
+    this.showMessage(`Copied: ${selected.name}`);
+  }
+  
+  move() {
+    const paneIndex = this.selectedPane;
+    const fileIndex = this.selectedIndex[paneIndex];
+    const items = this.files[paneIndex];
+    
+    if (items.length === 0 || fileIndex >= items.length) return;
+    
+    const selected = items[fileIndex];
+    this.copySource = {
+      paneIndex,
+      fileIndex,
+      isDirectory: selected.isDirectory,
+      name: selected.name,
+      path: path.join(this.currentPath[paneIndex], selected.name),
+      isMove: true
+    };
+    this.showMessage(`Moved (mark for cut): ${selected.name}`);
+  }
+  
+  delete() {
+    const paneIndex = this.selectedPane;
+    const fileIndex = this.selectedIndex[paneIndex];
+    const items = this.files[paneIndex];
+    
+    if (items.length === 0 || fileIndex >= items.length) return;
+    
+    const selected = items[fileIndex];
+    const fullPath = path.join(this.currentPath[paneIndex], selected.name);
+    
+    try {
+      if (selected.isDirectory) {
+        fs.rmSync(fullPath, { recursive: true, force: true });
+      } else {
+        fs.unlinkSync(fullPath);
+      }
+      this.loadDirectory(paneIndex);
+      this.showMessage(`Deleted: ${selected.name}`);
+    } catch (err) {
+      this.showMessage(`Error deleting ${selected.name}: ${err.message}`);
+    }
+    this.render();
+  }
+  
+  paste() {
+    if (!this.copySource) {
+      this.showMessage('Nothing to paste');
+      return;
+    }
+    
+    const destPane = this.selectedPane;
+    const destPath = this.currentPath[destPane];
+    const destFullPath = path.join(destPath, this.copySource.name);
+    
+    try {
+      if (this.copySource.isDirectory) {
+        if (this.copySource.isMove) {
+          fs.renameSync(this.copySource.path, destFullPath);
+          this.showMessage(`Moved directory: ${this.copySource.name}`);
+        } else {
+          fs.cpSync(this.copySource.path, destFullPath, { recursive: true });
+          this.showMessage(`Copied directory: ${this.copySource.name}`);
+        }
+      } else {
+        if (this.copySource.isMove) {
+          fs.renameSync(this.copySource.path, destFullPath);
+          this.showMessage(`Moved file: ${this.copySource.name}`);
+        } else {
+          fs.copyFileSync(this.copySource.path, destFullPath);
+          this.showMessage(`Copied file: ${this.copySource.name}`);
+        }
+      }
+      
+      // Refresh both panes to show changes
+      this.loadDirectory(this.copySource.paneIndex);
+      this.loadDirectory(destPane);
+      
+      // Clear copy source
+      this.copySource = null;
+    } catch (err) {
+      this.showMessage(`Error pasting: ${err.message}`);
+    }
+    this.render();
+  }
+  
+  showMessage(text) {
+    // Create a temporary message box
+    const message = blessed.box({
+      top: 'center',
+      left: 'center',
+      width: 'shrink',
+      height: 'shrink',
+      content: text,
+      border: { type: 'line' },
+      style: {
+        border: { fg: 'yellow' },
+        bg: 'black',
+        fg: 'yellow'
+      }
+    });
+    
+    this.screen.append(message);
+    this.screen.render();
+    
+    // Remove message after 2 seconds
+    setTimeout(() => {
+      if (this.screen && message.parent) {
+        message.destroy();
+        this.screen.render();
+      }
+    }, 2000);
   }
   
   refresh() {
