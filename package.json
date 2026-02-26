@@ -1,0 +1,15 @@
+{
+  "name": "dual-pane-file-manager",
+  "version": "1.0.0",
+  "main": "file-manager.js",
+  "scripts": {
+    "start": "node file-manager.js"
+  },
+  "keywords": ["file-manager", "cli", "tui"],
+  "author": "",
+  "license": "ISC",
+  "description": "A dual pane command line file manager",
+  "dependencies": {
+    "blessed": "^0.1.81"
+  }
+}
