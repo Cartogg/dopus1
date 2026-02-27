@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Psychedelic Visual Toy</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000;
+            font-family: Arial, sans-serif;
+        }
+        
+        #container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+            background: linear-gradient(45deg, #000000, #1a0033, #000000);
+        }
+        
+        #canvas {
+            border: 2px solid #6600ff;
+            border-radius: 10px;
+            box-shadow: 0 0 30px #6600ff, 0 0 60px #ff0066;
+            background: #000;
+        }
+        
+        #controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #6600ff;
+            box-shadow: 0 0 20px rgba(102, 0, 255, 0.5);
+        }
+        
+        button {
+            background: linear-gradient(45deg, #6600ff, #ff0066);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 0, 255, 0.3);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 0, 255, 0.5);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        input[type="range"] {
+            width: 150px;
+            height: 5px;
+            background: #333;
+            border-radius: 5px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #6600ff;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px #6600ff;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            background: #6600ff;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px #6600ff;
+            border: none;
+        }
+        
+        .label {
+            color: #fff;
+            font-size: 12px;
+            text-align: center;
+            margin-top: 5px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        h1 {
+            color: #fff;
+            font-size: 24px;
+            text-align: center;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px #6600ff, 0 0 20px #ff0066;
+        }
+        
+        #info {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: #fff;
+            font-size: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #6600ff;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <h1>Psychedelic Visual Toy</h1>
+        <canvas id="canvas" width="800" height="600"></canvas>
+        <div id="controls">
+            <div class="control-group">
+                <button id="startBtn">Start</button>
+                <button id="stopBtn" disabled>Stop</button>
+            </div>
+            <div class="control-group">
+                <label class="label">Speed</label>
+                <input type="range" id="speedSlider" min="1" max="100" value="50">
+            </div>
+            <div class="control-group">
+                <label class="label">Complexity</label>
+                <input type="range" id="complexitySlider" min="1" max="10" value="5">
+            </div>
+            <div class="control-group">
+                <label class="label">Color Intensity</label>
+                <input type="range" id="colorSlider" min="1" max="100" value="75">
+            </div>
+            <button id="resetBtn">Reset</button>
+        </div>
+    </div>
+    
+    <div id="info">
+        <strong>Psychedelic Visual Toy</strong><br>
+        Interactive audio-visual experience<br>
+        Click and drag to create patterns
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const speedSlider = document.getElementById('speedSlider');
+        const complexitySlider = document.getElementById('complexitySlider');
+        const colorSlider = document.getElementById('colorSlider');
+        const resetBtn = document.getElementById('resetBtn');
+
+        let animationId;
+        let isRunning = false;
+        let time = 0;
+        
+        // Particle system
+        let particles = [];
+        const particleCount = 100;
+        
+        // Initialize particles
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < particleCount; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    size: Math.random() * 3 + 1,
+                    color: getRandomColor(),
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+        
+        function getRandomColor() {
+            const hue = Math.random() * 360;
+            const saturation = 80 + Math.random() * 20;
+            const lightness = 50 + Math.random() * 20;
+            return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+        }
+        
+        function draw() {
+            // Create gradient background
+            const gradient = ctx.createRadialGradient(
+                canvas.width / 2, canvas.height / 2, 0,
+                canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) / 2
+            );
+            gradient.addColorStop(0, `rgba(0, 0, 0, 0.1)`);
+            gradient.addColorStop(1, `rgba(26, 0, 51, 0.3)`);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw animated patterns
+            const complexity = parseInt(complexitySlider.value);
+            const colorIntensity = parseInt(colorSlider.value) / 100;
+            
+            // Draw mandala-like patterns
+            for (let i = 0; i < complexity; i++) {
+                ctx.save();
+                ctx.translate(canvas.width / 2, canvas.height / 2);
+                ctx.rotate(time * 0.001 * (i + 1));
+                
+                const radius = 100 + i * 50;
+                const numPoints = 6 + i * 2;
+                
+                ctx.beginPath();
+                for (let j = 0; j < numPoints; j++) {
+                    const angle = (j / numPoints) * Math.PI * 2;
+                    const x = Math.cos(angle) * radius;
+                    const y = Math.sin(angle) * radius;
+                    
+                    if (j === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                ctx.closePath();
+                
+                const hue = (time * 0.1 + i * 60) % 360;
+                const saturation = 70 + Math.sin(time * 0.005) * 30;
+                const lightness = 50 + Math.cos(time * 0.003) * 20;
+                ctx.strokeStyle = `hsla(${hue}, ${saturation}%, ${lightness}%, ${0.3 * colorIntensity})`;
+                ctx.lineWidth = 2 + i;
+                ctx.stroke();
+                ctx.restore();
+            }
+            
+            // Draw particles
+            particles.forEach(particle => {
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                particle.phase += 0.02;
+                
+                // Bounce off walls
+                if (particle.x <= 0 || particle.x >= canvas.width) {
+                    particle.vx = -particle.vx;
+                }
+                if (particle.y <= 0 || particle.y >= canvas.height) {
+                    particle.vy = -particle.vy;
+                }
+                
+                // Apply gravity towards center
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                const dx = centerX - particle.x;
+                const dy = centerY - particle.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance > 0) {
+                    particle.vx += (dx / distance) * 0.01;
+                    particle.vy += (dy / distance) * 0.01;
+                }
+                
+                // Limit speed
+                const speed = Math.sqrt(particle.vx * particle.vx + particle.vy * particle.vy);
+                if (speed > 3) {
+                    particle.vx = (particle.vx / speed) * 3;
+                    particle.vy = (particle.vy / speed) * 3;
+                }
+                
+                // Draw particle
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                ctx.fillStyle = particle.color;
+                ctx.fill();
+                
+                // Draw particle glow
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = particle.color;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+            
+            // Draw connecting lines between particles
+            ctx.strokeStyle = `rgba(102, 0, 255, 0.2)`;
+            ctx.lineWidth = 1;
+            
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance < 100) {
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            
+            time += parseInt(speedSlider.value) / 10;
+        }
+        
+        function animate() {
+            if (isRunning) {
+                draw();
+                animationId = requestAnimationFrame(animate);
+            }
+        }
+        
+        startBtn.addEventListener('click', () => {
+            isRunning = true;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            animate();
+        });
+        
+        stopBtn.addEventListener('click', () => {
+            isRunning = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+        });
+        
+        resetBtn.addEventListener('click', () => {
+            time = 0;
+            initParticles();
+            if (!isRunning) {
+                draw();
+            }
+        });
+        
+        // Interactive click and drag
+        let isDragging = false;
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            createParticle(e.clientX - canvas.offsetLeft, e.clientY - canvas.offsetTop);
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                createParticle(e.clientX - canvas.offsetLeft, e.clientY - canvas.offsetTop);
+            }
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+        });
+        
+        function createParticle(x, y) {
+            particles.push({
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 4,
+                vy: (Math.random() - 0.5) * 4,
+                size: Math.random() * 4 + 2,
+                color: getRandomColor(),
+                phase: Math.random() * Math.PI * 2
+            });
+            
+            // Limit particle count
+            if (particles.length > particleCount * 2) {
+                particles.splice(0, particleCount);
+            }
+        }
+        
+        // Initialize
+        initParticles();
+        draw();
+    </script>
+</body>
+</html>
